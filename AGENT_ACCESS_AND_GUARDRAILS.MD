@@ -32,9 +32,32 @@ TOKEN=$(curl -fsS -X POST "$BASE_URL/users/token" \
   | node -e 'const fs = require("fs"); const data = JSON.parse(fs.readFileSync(0, "utf8")); if (!data.access_token) process.exit(1); process.stdout.write(data.access_token);')
 ```
 
+## Live Discovery Precedence
+
+When the task is "what tables currently exist in SelfDB?", prefer the first-class tables registry before raw SQL.
+
+1. Use authenticated `GET /tables` to list registered application tables.
+2. Use authenticated `GET /tables/count` if you only need the count.
+3. Use `/sql/query` against `information_schema` only when the user explicitly asks for raw PostgreSQL schema inspection, migration debugging, or a registry-versus-schema parity audit.
+4. Do not compare a live instance against local draft schema files unless the user explicitly asks for a migration or parity check.
+
+```bash
+curl -fsS "$BASE_URL/tables?limit=100&sort_by=name&sort_order=asc" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+## Distinguish Table Categories
+
+When reporting live instance state, keep these categories separate:
+
+- Registered application tables: table resources returned by authenticated `GET /tables`; this is the default answer for "what tables exist in SelfDB?"
+- Raw PostgreSQL tables: physical tables visible through `information_schema`; this includes application tables plus SelfDB core/system tables
+- SelfDB core/system tables: platform-managed tables such as `users`, `tables`, `buckets`, `files`, `functions`, `webhooks`, `refresh_tokens`, `sql_history`, and `system_config`
+
 ## SQL Route Rules
 
-Prefer the JS SDK for normal application work. Use `/sql/query` only for admin tasks that genuinely need direct SQL, such as controlled schema setup, migrations, or data repair.
+Prefer the JS SDK for normal application work. Use authenticated `GET /tables` for live application-table discovery. Use `/sql/query` only for admin tasks that genuinely need direct SQL, such as controlled schema setup, migrations, data repair, or explicit raw schema inspection.
 
 ```bash
 curl -fsS -X POST "$BASE_URL/sql/query" \

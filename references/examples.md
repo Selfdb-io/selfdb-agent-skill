@@ -76,6 +76,30 @@ await selfdb.auth.login(email="jane@example.com", password="password123")
 me = await selfdb.auth.me()
 ```
 
+## Live Table Discovery On A Running Instance
+
+Use this when the user asks what tables currently exist in SelfDB.
+
+```bash
+BASE_URL="${SELFDB_BASE_URL}"
+API_KEY="${SELFDB_API_KEY}"
+ADMIN_EMAIL="${SELFDB_ADMIN_EMAIL}"
+ADMIN_PASSWORD="${SELFDB_ADMIN_PASSWORD}"
+
+TOKEN=$(curl -fsS -X POST "$BASE_URL/users/token" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" \
+  | node -e 'const fs = require("fs"); const data = JSON.parse(fs.readFileSync(0, "utf8")); if (!data.access_token) process.exit(1); process.stdout.write(data.access_token);')
+
+curl -fsS "$BASE_URL/tables?limit=100&sort_by=name&sort_order=asc" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Authorization: Bearer $TOKEN" \
+  | node -e 'const fs = require("fs"); const data = JSON.parse(fs.readFileSync(0, "utf8")); const names = Array.isArray(data) ? data.map((entry) => entry.name).sort((a, b) => a.localeCompare(b)) : []; console.log(JSON.stringify({ count: names.length, names }, null, 2));'
+```
+
+Use `/sql/query` with `information_schema` only when the user explicitly asks for raw PostgreSQL schema inspection or a parity audit against expected schema files.
+
 ## Create A User And User-Owned Table Row
 
 ```typescript

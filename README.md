@@ -32,6 +32,8 @@ This skill is opinionated about the platform rules that agents tend to get wrong
 - use `tableId` for row-level table data operations
 - use `bucketId` for uploads and `bucketName + path` for downloads
 - treat SelfDB Functions as a backend API + Deno runtime feature, not as a `selfdb.functions` SDK module
+- use authenticated `GET /tables` as the default way to discover existing application tables on a live instance
+- distinguish registered application tables from raw PostgreSQL tables and SelfDB core/system tables when reporting live state
 - use `/sql/query` only for real admin tasks and avoid mutating protected platform tables
 
 ## Skill Contents
@@ -69,4 +71,19 @@ Recommended loading flow:
 3. Read `references/functions.md` for cloud functions, webhooks, schedules, or database-triggered logic.
 4. Read `references/examples.md` when a concrete implementation pattern is needed quickly.
 5. Read `AGENT_ACCESS_AND_GUARDRAILS.MD` before operating against a live instance or using `/sql/query`.
+
+## Live Discovery Rules
+
+When the task is to inspect what currently exists on a running SelfDB instance:
+
+1. Use authenticated `GET /tables` first for the registered application-table list.
+2. Use authenticated `GET /tables/count` if the user only needs the count.
+3. Use `/sql/query` with `information_schema` only when the user explicitly asks for raw PostgreSQL schema inspection, migration debugging, or a registry-versus-schema parity audit.
+4. Do not compare a live instance against local draft SQL files unless the user explicitly asks whether the live instance matches those drafts.
+
+## Table Categories
+
+- Registered application tables: table resources returned by authenticated `GET /tables`; this is the default answer for "what tables exist in SelfDB?"
+- Raw PostgreSQL tables: physical tables visible through `information_schema`; this includes application tables plus SelfDB core/system tables
+- SelfDB core/system tables: platform-managed tables such as `users`, `tables`, `buckets`, `files`, `functions`, `webhooks`, and related internals; treat these as infrastructure rather than user application tables
 
